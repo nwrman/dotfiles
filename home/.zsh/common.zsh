@@ -26,7 +26,7 @@ export HOMEBREW_NO_AUTO_UPDATE=1
 alias t="sesh connect ."
 alias tb="./vendor/bin/pest --bail"
 alias ct="composer test"
-alias cut="composer test:unit"
+alias ctu="composer test:unit"
 alias ctt="composer test:types"
 alias a="php artisan"
 alias dcu="docker-compose up -d"
@@ -103,9 +103,14 @@ pr-diff() {
 alias ghd='gh dash'
 
 # ls (eza)
+#
+# Interactive-only niceties (eza, bat, cp/mv/rm -i) are functions that check for a
+# TTY, so scripts, pipes and Claude Code's Bash tool get the stock commands. Aliases
+# leak into every non-interactive context via Claude's shell snapshot; `cp -i` there
+# reads EOF as "no" and silently no-ops, and eza rejects flags like `ls -lt`.
 
 if type eza &>/dev/null; then
-  alias ls='eza --group-directories-first'
+  ls() { if [[ -t 1 ]]; then command eza --group-directories-first "$@"; else command ls "$@"; fi }
   alias l='eza -1a --group-directories-first'
   alias la='eza -la --group-directories-first'
   alias ll='eza -lh --group-directories-first'
@@ -118,24 +123,24 @@ else
   alias la='ll -A'
   alias ll='ls -lh'
   alias lr='ll -R'
-  alias ls='ls -G'
+  ls() { if [[ -t 1 ]]; then command ls -G "$@"; else command ls "$@"; fi }
   alias lt='ll -tr'
   alias lk='ll -Sr'
 fi
 
 # Better command defaults
 
-alias cp='nocorrect cp -i'
-alias grep='nocorrect grep --color=auto'
-alias man='nocorrect man'
-alias mkdir='nocorrect mkdir -p'
-alias mv='nocorrect mv -i'
-alias rm='nocorrect rm -i'
+# Confirm overwrites/deletes only when a human is on stdin to answer the prompt.
+cp() { if [[ -t 0 ]]; then command cp -i "$@"; else command cp "$@"; fi }
+mv() { if [[ -t 0 ]]; then command mv -i "$@"; else command mv "$@"; fi }
+rm() { if [[ -t 0 ]]; then command rm -i "$@"; else command rm "$@"; fi }
+alias grep='grep --color=auto'
+alias mkdir='mkdir -p'
 alias get='curl --continue-at - --location --progress-bar --remote-name --remote-time'
 
-# bat as default cat
+# bat as default cat (only when stdout is a terminal)
 if type bat &>/dev/null; then
-  alias cat='bat --paging=never'
+  cat() { if [[ -t 1 ]]; then command bat --paging=never "$@"; else command cat "$@"; fi }
 fi
 
 # Misc
