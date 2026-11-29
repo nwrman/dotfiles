@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+# Antigravity CLI status line.
+# Modeled after ~/.local/bin/claude-statusline so both CLIs look consistent.
+# Reads session JSON on stdin and prints two rows:
+#   line 1 — project identity (title, accent-colored shortened dir, git status)
+#   line 2 — usage stats (model, effort, context %, tokens, active pool 5h & weekly quota)
+# Always exits 0 with fallback output so the CLI circuit breaker never triggers.
+
+input=$(cat)
+
+# --- Extract fields in one jq pass using ASCII Unit Separator (\037). -----
+IFS=$'\037' read -r \
+  MODEL EFFORT DIR PROJECT_DIR TITLE SESSION_ID \
+  PCT_USED PCT_REM IN_TOK OUT_TOK COST CREDITS \
+  Q_5H_PCT Q_5H_SEC Q_WK_PCT Q_WK_SEC <<EOF
+$(printf '%s' "$input" | jq -r '
+  def rem_pct($v):
+    if ($v | type) != "object" then ""
+    elif $v.remaining_percentage != null then ($v.remaining_percentage | floor | tostring)
+    elif $v.remaining_fraction != null then (($v.remaining_fraction * 100) | floor | tostring)
+    elif $v.used_percentage != null then ((100 - ($v.used_percentage | floor)) | tostring)
+    else "" end;
+
+  def reset_sec($v):
+    if ($v | type) == "object" and ($v.reset_in_seconds // 0) > 0 then
+      ($v.reset_in_seconds | floor | tostring)
+    else "" end;
+
+  (if (.quota | type) == "object" then (.quota["gemini-5h"] // .quota["5h"] // null) else null end) as $q5 |
+  (if (.quota | type) == "object" then (.quota["gemini-weekly"] // .quota["weekly"] // null) else null end) as $qwk |
+
+  [ (.model.display_name // .model.id // "")
+  , (.model.effort // .effort.level // "")
+  , (.workspace.current_dir // .cwd // "")
+  , (.workspace.project_dir // "")
+  , (.conversation_title // .session_name // "")
+  , (.conversation_id // .session_id // "")
+  , (.context_window.used_percentage // "")
+  , (.context_window.remaining_percentage // "")
+  , (.context_window.total_input_tokens // 0)
+  , (.context_window.total_output_tokens // 0)
+  , (.cost.total_usd // .cost.total_cost_usd // 0)
+  , (.credits.remaining // .ai_credits // "")
+  , rem_pct($q5)
+  , reset_sec($q5)
+  , rem_pct($qwk)
+  , reset_sec($qwk)
+  ] | map(tostring) | join("\u001f")' 2>/dev/null || printf '\037\037\037\037\037\037\037\0370\0370\0370\037\037\037\037\037')
+EOF
+
+# --- Colors. --------------------------------------------------------------
+RESET=$'\033[0m'
+DIM=$'\033[2m'
+GREEN=$'\033[32m'
+YELLOW=$'\033[33m'
+RED=$'\033[31m'
+
+PALETTE=(39 208 41 170 220 51 203 141 113 214 81 199 156 117)
+hash=$(printf '%s' "${PROJECT_DIR:-${DIR:-$PWD}}" | cksum | cut -d' ' -f1)
+ACCENT=$'\033[38;5;'"${PALETTE[$((hash % ${#PALETTE[@]}))]}"'m'
+
+# --- Directory, p10k style. -----------------------------------------------
+shorten_path() {
+  local p=$1
+  [ -z "$p" ] && p="$PWD"
+  case "$p" in
+    "$HOME") printf '~'; return ;;
+    "$HOME"/*) p="~/${p#$HOME/}" ;;
+  esac
+  local IFS='/' parts=() out=() n i
+  read -r -a parts <<<"$p"
+  n=${#parts[@]}
+  for i in "${!parts[@]}"; do
+    local seg=${parts[$i]}
+    if [ -z "$seg" ] || [ $((n - i)) -le 2 ] || [ "$seg" = "~" ]; then
+      out+=("$seg")
+    else
+      case "$seg" in
+        .?*) out+=(".${seg:1:1}") ;;
+        *)   out+=("${seg:0:1}") ;;
+      esac
+    fi
+  done
+  ( IFS='/'; printf '%s' "${out[*]}" )
+}
+SHORT_DIR=$(shorten_path "$DIR")
+
+# --- Git segment, cached 5s per session. ----------------------------------
+git_segment() {
+  local cache="/tmp/agy-statusline-git-${SESSION_ID:-nosession}"
+  local max_age=5 now mtime
+  now=$(date +%s)
+  mtime=$(stat -f %m "$cache" 2>/dev/null || stat -c %Y "$cache" 2>/dev/null || echo 0)
+  if [ ! -f "$cache" ] || [ $((now - mtime)) -gt "$max_age" ]; then
+    local out="" g=(git -C "${DIR:-.}")
+    if "${g[@]}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+      local branch ahead behind marks=""
+      branch=$("${g[@]}" branch --show-current 2>/dev/null)
+      [ -z "$branch" ] && branch=$("${g[@]}" rev-parse --short HEAD 2>/dev/null)
+      [ -n "$("${g[@]}" status --porcelain 2>/dev/null)" ] && marks+="*"
+      ahead=$("${g[@]}" rev-list --count @{upstream}..HEAD 2>/dev/null) || ahead=0
+      behind=$("${g[@]}" rev-list --count HEAD..@{upstream} 2>/dev/null) || behind=0
+      [ "${ahead:-0}" -gt 0 ] 2>/dev/null && marks+="⇡${ahead}"
+      [ "${behind:-0}" -gt 0 ] 2>/dev/null && marks+="⇣${behind}"
+      out="${branch}${marks}"
+    fi
+    printf '%s' "$out" >"$cache" 2>/dev/null || true
+  fi
+  cat "$cache" 2>/dev/null || true
+}
+GIT=$(git_segment)
+
+# --- Formatters. ----------------------------------------------------------
+fmt_tok() {
+  local n=${1:-0}
+  n=${n%%.*}
+  if ! printf '%s' "$n" | grep -qE '^[0-9]+$'; then
+    printf '0'; return
+  fi
+  if [ "$n" -ge 1000000 ]; then
+    awk -v n="$n" 'BEGIN { printf "%.1fM", n/1000000 }'
+  elif [ "$n" -ge 1000 ]; then
+    awk -v n="$n" 'BEGIN { printf "%.0fk", n/1000 }'
+  else
+    printf '%s' "$n"
+  fi
+}
+
+fmt_dur() {
+  local s=${1:-0}
+  if ! printf '%s' "$s" | grep -qE '^[0-9]+$' || [ "$s" -le 0 ]; then
+    return
+  fi
+  local d=$((s / 86400))
+  local h=$(((s % 86400) / 3600))
+  local m=$(((s % 3600) / 60))
+  if [ "$d" -gt 0 ]; then
+    if [ "$h" -gt 0 ]; then printf '%dd %dh' "$d" "$h"
+    else printf '%dd' "$d"; fi
+  elif [ "$h" -gt 0 ]; then
+    printf '%dh %dm' "$h" "$m"
+  else
+    printf '%dm' "$m"
+  fi
+}
+
+quota_color() {
+  local p=$1
+  if [ "$p" -le 20 ]; then printf '%s' "$RED"
+  elif [ "$p" -le 50 ]; then printf '%s' "$YELLOW"
+  else printf '%s' "$GREEN"; fi
+}
+
+# --- Line 1: identity. ----------------------------------------------------
+line1=""
+[ -n "$TITLE" ] && line1+="${ACCENT}[${TITLE}]${RESET} "
+line1+="${ACCENT}${SHORT_DIR}${RESET}"
+[ -n "$GIT" ] && line1+="  ${DIM}${GIT}${RESET}"
+
+# --- Line 2: model, context, tokens, cost, active quota. ------------------
+line2="${MODEL:-Antigravity}"
+[ -n "$EFFORT" ] && line2+=" ${DIM}· ${EFFORT}${RESET}"
+
+# Context usage %, threshold-colored.
+PCT_INT=""
+if [ -n "$PCT_USED" ]; then
+  PCT_INT=${PCT_USED%%.*}
+elif [ -n "$PCT_REM" ]; then
+  PCT_INT=$((100 - ${PCT_REM%%.*}))
+fi
+if [ -n "$PCT_INT" ] && printf '%s' "$PCT_INT" | grep -qE '^[0-9]+$'; then
+  if [ "$PCT_INT" -ge 90 ]; then ctx_color=$RED
+  elif [ "$PCT_INT" -ge 70 ]; then ctx_color=$YELLOW
+  else ctx_color=$GREEN; fi
+  line2+="   ${ctx_color}ctx ${PCT_INT}%${RESET}"
+fi
+
+# Session input/output token burn (omit when both zero).
+IN_INT=${IN_TOK%%.*}; OUT_INT=${OUT_TOK%%.*}
+if [ "${IN_INT:-0}" -gt 0 ] 2>/dev/null || [ "${OUT_INT:-0}" -gt 0 ] 2>/dev/null; then
+  line2+="   ${DIM}tok $(fmt_tok "$IN_INT")/$(fmt_tok "$OUT_INT")${RESET}"
+fi
+
+# Cost (omit when zero/empty).
+if [ -n "$COST" ] && ! printf '%s' "$COST" | grep -qE '^0(\.0+)?$'; then
+  line2+="   ${DIM}\$$(printf '%.2f' "$COST")${RESET}"
+fi
+
+# Active model family's 5-hour & weekly remaining quota.
+quota_parts=()
+if [ -n "$Q_5H_PCT" ] && printf '%s' "$Q_5H_PCT" | grep -qE '^[0-9]+$'; then
+  c=$(quota_color "$Q_5H_PCT")
+  seg="${c}5h ${Q_5H_PCT}%${RESET}"
+  if [ "$Q_5H_PCT" -lt 100 ]; then
+    dur=$(fmt_dur "$Q_5H_SEC")
+    [ -n "$dur" ] && seg+=" ${DIM}(${dur})${RESET}"
+  fi
+  quota_parts+=("$seg")
+fi
+if [ -n "$Q_WK_PCT" ] && printf '%s' "$Q_WK_PCT" | grep -qE '^[0-9]+$'; then
+  c=$(quota_color "$Q_WK_PCT")
+  seg="${c}wk ${Q_WK_PCT}%${RESET}"
+  if [ "$Q_WK_PCT" -lt 100 ]; then
+    dur=$(fmt_dur "$Q_WK_SEC")
+    [ -n "$dur" ] && seg+=" ${DIM}(${dur})${RESET}"
+  fi
+  quota_parts+=("$seg")
+fi
+if [ "${#quota_parts[@]}" -gt 0 ]; then
+  if [ "${#quota_parts[@]}" -eq 2 ]; then
+    line2+="   ${quota_parts[0]} ${DIM}·${RESET} ${quota_parts[1]}"
+  else
+    line2+="   ${quota_parts[0]}"
+  fi
+fi
+
+# Credits (when present).
+if [ -n "$CREDITS" ]; then
+  line2+="   ${DIM}credits ${CREDITS}${RESET}"
+fi
+
+printf '%b\n%b\n' "$line1" "$line2"
+exit 0
