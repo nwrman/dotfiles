@@ -87,7 +87,7 @@ import plistlib, sys
 path = sys.argv[1]
 with open(path, "rb") as f:
     prefs = plistlib.load(f)
-drop_prefixes = ("NSWindow Frame ", "NSNavPanel", "NSOSP", "Onboarding.", "Shortcuts.", "RexSync.")
+drop_prefixes = ("NSWindow Frame ", "NSNavPanel", "NSOSP", "NSSplitView ", "NSToolbar ", "Onboarding.", "Shortcuts.", "RexSync.")
 drop_keys = {
     "SUHasLaunchedBefore", "SULastCheckTime", "SUUpdateGroupIdentifier",
     "Workspace.lastFocusedSession", "Workspace.programActivitySeen",
