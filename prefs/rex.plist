@@ -16,6 +16,10 @@
 	<string>default</string>
 	<key>Workspace.appearance</key>
 	<string>dark</string>
+	<key>Workspace.cursorShader</key>
+	<string>comet</string>
+	<key>Workspace.cursorShadersEnabled</key>
+	<true/>
 	<key>Workspace.customThemes</key>
 	<data>
 	W3siYXBwZWFyYW5jZSI6ImRhcmsiLCJjcmVhdGVkQXQiOjgxODExNjc0Ny43NTYyMjgs
@@ -574,11 +578,19 @@
 	<string>0</string>
 	<key>Workspace.terminalCopyOnSelect</key>
 	<true/>
+	<key>Workspace.terminalCursorBlinkIntervalMilliseconds</key>
+	<integer>500</integer>
+	<key>Workspace.terminalCursorBlinkUsesCustomInterval</key>
+	<false/>
+	<key>Workspace.terminalCursorStyle</key>
+	<string>block</string>
 	<key>Workspace.terminalFontName</key>
 	<string>MesloLGS Nerd Font Mono</string>
 	<key>Workspace.terminalFontPointSize</key>
 	<real>16.0</real>
 	<key>Workspace.terminalFontSmoothing</key>
+	<true/>
+	<key>Workspace.terminalSmoothScrolling</key>
 	<true/>
 	<key>rex.agents.names-sessions</key>
 	<true/>
