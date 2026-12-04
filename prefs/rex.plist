@@ -569,8 +569,12 @@
 	<false/>
 	<key>Workspace.sidebarPosition</key>
 	<string>left</string>
+	<key>Workspace.sidebarShowsActivity</key>
+	<false/>
 	<key>Workspace.tabBarEdge</key>
 	<string>top</string>
+	<key>Workspace.tabIconCount</key>
+	<integer>3</integer>
 	<key>Workspace.tabIconTintMode</key>
 	<string>off</string>
 	<key>Workspace.tabStyle</key>
