@@ -559,6 +559,8 @@
 	<string>custom-C3F64E5A-C740-4DFD-8153-CC29C89EEFA4</string>
 	<key>Workspace.interfaceStyle</key>
 	<string>blendTheme</string>
+	<key>Workspace.lastTabCloseBehavior</key>
+	<string>keepSession</string>
 	<key>Workspace.lightThemeID</key>
 	<string>merino-light</string>
 	<key>Workspace.paneDensity</key>
