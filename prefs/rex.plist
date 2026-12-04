@@ -34,7 +34,17 @@
 	<string>off</string>
 	<key>Workspace.tabStyle</key>
 	<string>vertical</string>
+	<key>Workspace.terminalCellHeightPercent</key>
+	<real>5.0</real>
+	<key>Workspace.terminalCharacterSpacing</key>
+	<string>0</string>
 	<key>Workspace.terminalCopyOnSelect</key>
+	<true/>
+	<key>Workspace.terminalFontName</key>
+	<string>MesloLGS Nerd Font Mono</string>
+	<key>Workspace.terminalFontPointSize</key>
+	<real>16.0</real>
+	<key>Workspace.terminalFontSmoothing</key>
 	<true/>
 	<key>rex.agents.names-sessions</key>
 	<true/>
