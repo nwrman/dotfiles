@@ -17,6 +17,7 @@ DOMAINS=(
   "cc.ffitch.shottr:shottr"
   "com.0804Team.KeyClu:keyclu"
   "com.superultra.Homerow:homerow"
+  "com.superlogical.rex:rex"
   "com.apple.symbolichotkeys:symbolichotkeys"
   "com.apple.HIToolbox:hitoolbox"
 )
@@ -76,6 +77,30 @@ fi
 if [[ -f "$PREFS_DIR/shottr.plist" ]]; then
   $PB -c "Delete :GATelemetry" "$PREFS_DIR/shottr.plist" 2>/dev/null || true
   echo "    Stripped telemetry from shottr.plist"
+fi
+
+# Rex: keep only real settings; drop machine state (window frames, server
+# route, notification history, update-check timestamps, onboarding flags)
+if [[ -f "$PREFS_DIR/rex.plist" ]]; then
+  python3 -I - "$PREFS_DIR/rex.plist" <<'PY'
+import plistlib, sys
+path = sys.argv[1]
+with open(path, "rb") as f:
+    prefs = plistlib.load(f)
+drop_prefixes = ("NSWindow Frame ", "Onboarding.", "Shortcuts.", "RexSync.")
+drop_keys = {
+    "SUHasLaunchedBefore", "SULastCheckTime", "SUUpdateGroupIdentifier",
+    "Workspace.lastFocusedSession", "Workspace.programActivitySeen",
+    "Workspace.launchKeyboardLayoutID", "rex.local-server.cached-route.v1",
+    "rex.sync.hosts-migrated.v1",
+}
+for key in list(prefs):
+    if key in drop_keys or key.startswith(drop_prefixes):
+        del prefs[key]
+with open(path, "wb") as f:
+    plistlib.dump(prefs, f, sort_keys=True)
+PY
+  echo "    Stripped machine state from rex.plist"
 fi
 
 echo

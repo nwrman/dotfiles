@@ -20,6 +20,7 @@ DOMAINS=(
   "cc.ffitch.shottr:shottr"
   "com.0804Team.KeyClu:keyclu"
   "com.superultra.Homerow:homerow"
+  "com.superlogical.rex:rex"
   "com.apple.symbolichotkeys:symbolichotkeys"
   "com.apple.HIToolbox:hitoolbox"
 )

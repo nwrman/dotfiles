@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>SUAutomaticallyUpdate</key>
+	<true/>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUScheduledCheckInterval</key>
+	<real>86400.0</real>
+	<key>Workspace.activityGrouping</key>
+	<string>priority</string>
+	<key>Workspace.activityGroupingResetToPriority</key>
+	<true/>
+	<key>Workspace.appIcon</key>
+	<string>default</string>
+	<key>Workspace.appearance</key>
+	<string>dark</string>
+	<key>Workspace.darkThemeID</key>
+	<string>merino-dark</string>
+	<key>Workspace.interfaceStyle</key>
+	<string>blendTheme</string>
+	<key>Workspace.lightThemeID</key>
+	<string>merino-light</string>
+	<key>Workspace.paneDensity</key>
+	<string>comfortable</string>
+	<key>Workspace.sidebarCollapsed</key>
+	<false/>
+	<key>Workspace.sidebarPosition</key>
+	<string>left</string>
+	<key>Workspace.tabBarEdge</key>
+	<string>top</string>
+	<key>Workspace.tabIconTintMode</key>
+	<string>off</string>
+	<key>Workspace.tabStyle</key>
+	<string>vertical</string>
+	<key>Workspace.terminalCopyOnSelect</key>
+	<true/>
+	<key>rex.agents.names-sessions</key>
+	<true/>
+	<key>rex.client.remoteControl</key>
+	<true/>
+	<key>rex.server.automatic-restart-enabled</key>
+	<true/>
+	<key>rex.server.block-plugin-reload-enabled</key>
+	<false/>
+	<key>rex.server.run-mode</key>
+	<string>bundled</string>
+	<key>rex.server.tailnet-enabled</key>
+	<true/>
+	<key>rex.server.web-client-origin-patterns</key>
+	<array>
+		<string>https://rex.superlogical.com</string>
+	</array>
+</dict>
+</plist>

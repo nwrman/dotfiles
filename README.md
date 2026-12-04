@@ -225,6 +225,7 @@ These apps store preferences in macOS `defaults` domains. They are exported to `
 | Shottr | `cc.ffitch.shottr` | `prefs/shottr.plist` |
 | KeyClu | `com.0804Team.KeyClu` | `prefs/keyclu.plist` |
 | Homerow | `com.superultra.Homerow` | `prefs/homerow.plist` |
+| Rex | `com.superlogical.rex` | `prefs/rex.plist` (machine state stripped on export) |
 
 **After changing app settings**, export them:
 
